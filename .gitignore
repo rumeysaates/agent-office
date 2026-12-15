@@ -1,0 +1,52 @@
+# --- Personal data (repo is public) ---
+vault/*
+!vault/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# --- Secrets / API keys ---
+.env
+.env.*
+kaggle.json
+*.key
+*.pem
+*secret*
+credentials*.json
+
+# --- Agents: only the general ones are shared; every other agent stays on this computer ---
+.claude/agents/*
+!.claude/agents/.gitkeep
+!.claude/agents/general-manager.md
+!.claude/agents/language-coach.md
+!.claude/agents/research-scout.md
+!.claude/agents/school-assistant.md
+!.claude/agents/task-assistant.md
+
+# --- Claude Code local settings ---
+.claude/settings.local.json
+
+# --- Obsidian ---
+.obsidian/workspace*
+.obsidian/cache
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# --- Local drafts ---
+drafts/
+docs/superpowers/
+draft-prompt.txt
+
+# --- Dashboard test output in examples/ (created by serve.py --examples) ---
+# Only the committed sample folders are kept; rooms.json, backups/ and test rooms are not.
+examples/vault/*
+!examples/vault/personal/
+!examples/vault/school/
+examples/vault/personal/backups/
+examples/logs/dashboard.jsonl
+
+# --- Python ---
+__pycache__/

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Office</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/style.css">
+<script type="module" src="/web/main.js"></script>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <span id="mode" class="badge" data-t="example_data" hidden></span>
+  <nav>
+    <button type="button" id="info" class="icon" data-label="info">i</button>
+    <button type="button" id="overview" data-t="overview"></button>
+    <button type="button" id="activity" data-t="activity"></button>
+    <button type="button" id="refresh" data-t="refresh"></button>
+    <label><span class="sr" data-t="language"></span>
+      <select id="lang"><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option></select></label>
+  </nav>
+</header>
+<div id="banner" role="alert" hidden></div>
+<section id="update" aria-live="polite" hidden></section>
+<section id="reminders" data-label="reminders" aria-live="polite" hidden></section>
+<main id="stage">
+  <canvas id="office" role="img"></canvas>
+  <p id="loading" data-t="loading"></p>
+  <div class="camera">
+    <button type="button" id="zoomIn" class="icon" data-label="zoom_in">+</button>
+    <button type="button" id="zoomOut" class="icon" data-label="zoom_out">−</button>
+    <button type="button" id="fit" data-t="whole_office"></button>
+  </div>
+  <section id="panel" role="dialog" tabindex="-1" aria-labelledby="panelTitle" hidden></section>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</main>
+<footer>
+  <form id="taskForm" autocomplete="off" hidden>
+    <label><span data-t="room"></span><select name="room" required></select></label>
+    <label class="wide"><span data-t="new_task"></span><input name="title" maxlength="120" required></label>
+    <label><span data-t="deadline"></span><input type="date" name="deadline"></label>
+    <label><span data-t="priority"></span><select name="priority">
+      <option value="" data-t="prio_auto"></option><option value="high" data-t="prio_high"></option>
+      <option value="medium" data-t="prio_medium"></option><option value="low" data-t="prio_low"></option></select></label>
+    <button class="go" data-t="give_task"></button>
+  </form>
+  <button type="button" id="firstRoom" class="go" data-t="first_room" hidden></button>
+</footer>
+</body>
+</html>

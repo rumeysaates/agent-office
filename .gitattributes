@@ -1,0 +1,2 @@
+# A downloaded ZIP carries the commit it was made from, see dashboard/update.py
+dashboard/version.txt export-subst
