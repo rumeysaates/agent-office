@@ -43,7 +43,7 @@ The page is one pixel-art office, seen from above, with **virtual workers**. It 
 - **Rooms:** click an empty plot ("+ Open room") and pick a ready-made room (School, Work, Health, Sports, Personal, Research, Project) or your own name, theme and color. Click a room's sign to rename it, change its theme, color or agent, or delete it. A room with open tasks cannot be deleted, and its folder is always kept.
 - **Workers:** each open task of a room is one worker at a desk. Add a task at the bottom and a worker walks in; click a worker to complete, reschedule or delete the task. A finished worker walks out with a check mark. Red "!" = overdue, yellow clock = due today or tomorrow. A room shows up to 12 workers, its sign counts the rest.
 - **Characters:** "Appearance" on a worker's card changes hair, eye color, outfit, colors and skin tone. An edited character stays in its room and comes back with the next task you add there.
-- **Daily checks:** in a room's panel, "Add a daily check" adds something you do every day, with a time if you like ("Vitamin, 09:00"). When the time comes, a bar above the office asks "Did you take it?" (or "Did you do it?"). "Not yet" asks again after 15 minutes; a check without a time asks each time you open the page. The next day it is open again. Click its name for the last 7 days and a 30-day count. An empty day means "not marked", not "not done". It asks only while the page is open.
+- **Daily checks:** in a room's panel, "Add a daily check" adds something you do every day, with a time if you like ("Vitamin, 09:00"). It gets its own worker, who sits at a desk in that room every day: a clock over the head means it is waiting for you, a green tick means you marked it today. Click the worker to answer or to change how it looks. When the time comes, a bar above the office asks "Did you take it?" (or "Did you do it?"). "Not yet" asks again after 15 minutes; a check without a time asks each time you open the page. The next day it is open again. Click its name for the last 7 days and a 30-day count. An empty day means "not marked", not "not done". It asks only while the page is open.
 - **Chat with the manager:** click the manager and write, for example "What should I do first today?" The manager knows your rooms, open and recently done tasks and daily checks. If you ask for a change, it shows a button ("Add: ..."); nothing changes until you click it. See [Chat and Claude](#chat-and-claude).
 - **Manager:** click the manager, or "Overview", for every room's open tasks, the tasks done in the last 7 days, and tasks whose category has no room yet. 7 days after completion a task moves to `vault/personal/archive.md`.
 - **Language:** Turkish or English; the first choice follows the browser.
@@ -69,7 +69,7 @@ The dashboard writes **only** these files (under `examples/` with `--examples`):
 | `vault/backups/rooms-<timestamp>.json.bak` | a copy before every `rooms.json` change; newest 20 kept |
 | `vault/workers.json` | edited characters: first saved look, then kept in step with tasks and rooms |
 | `vault/backups/workers-<timestamp>.json.bak` | a copy before every `workers.json` change; newest 20 kept |
-| `vault/checks.json` | daily checks and their answers: add / edit / answer / delete |
+| `vault/checks.json` | daily checks, their answers and characters: add / edit / answer / look / delete |
 | `vault/backups/checks-<timestamp>.json.bak` | a copy before every `checks.json` change; newest 20 kept |
 | `vault/<folder>/` | created empty when a room is added |
 | `vault/personal/tasks.md` | task add / complete / delete / deadline, room rename (category), done-date housekeeping |
@@ -79,7 +79,7 @@ The dashboard writes **only** these files (under `examples/` with `--examples`):
 
 Undo a change: copy the newest `.md.bak` / `.json.bak` back over the file.
 
-Routes: `GET /`, `GET /web/<page file>` (fixed list), `GET /api/data`, `POST /api/tasks/{add,complete,delete,deadline}`, `POST /api/rooms/{add,edit,rename,delete}`, `POST /api/looks/{save,reset}`, `POST /api/checks/{add,edit,answer,delete}`, `POST /api/chat/{send,stop,clear}`, `POST /api/update`. Everything else returns 404.
+Routes: `GET /`, `GET /web/<page file>` (fixed list), `GET /api/data`, `POST /api/tasks/{add,complete,delete,deadline}`, `POST /api/rooms/{add,edit,rename,delete}`, `POST /api/looks/{save,reset}`, `POST /api/checks/{add,edit,answer,look,delete}`, `POST /api/chat/{send,stop,clear}`, `POST /api/update`. Everything else returns 404.
 POSTs are accepted only from the dashboard page itself: `Host` must be `127.0.0.1:<port>`/`localhost:<port>`, `Origin` must be the same address, `Content-Type` must be `application/json` and the body at most 4 KB. Requests from other websites are rejected with 403/415 and leave no trace in the files or the log.
 
 ### Updating

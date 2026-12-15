@@ -1,11 +1,11 @@
 // Starts the page and connects the parts: server data -> layout -> people -> picture, and
 // pointer, keyboard and forms -> panels -> server.
 import { load, post } from "./api.js";
-import { SNOOZE_MINUTES, dayOf, dueChecks, snoozeUntil } from "./checks.js";
+import { SNOOZE_MINUTES, dayOf, dueChecks, markOf, snoozeUntil } from "./checks.js";
 import { computeLayout } from "./layout.js";
 import { autoLook } from "./looks.js";
 import { createCrew } from "./movement.js";
-import { createPanels, h } from "./panels.js";
+import { checkKey, createPanels, h } from "./panels.js";
 import { createScene } from "./scene.js";
 import { pickLang, serverText, t } from "./text.js";
 
@@ -75,16 +75,19 @@ function show() {
   $("banner").className = problems.length ? "" : "info";
   $("banner").textContent = messages.map((m) => serverText(lang, m)).join(" · ");
 
-  const open = data.tasks.filter((x) => !x.done && x.room !== null);
-  const rooms = data.rooms.map((r) => ({ slug: r.slug, name: r.room, color: r.color, theme: r.theme, open: open.filter((x) => x.room === r.room).length }));
+  // A task has a worker until it is done. A daily check has one for good, so it gets its desk first.
+  const open = data.tasks.filter((x) => !x.done && x.room !== null), daily = data.checks.filter((c) => c.room !== null);
+  const rooms = data.rooms.map((r) => ({ slug: r.slug, name: r.room, color: r.color, theme: r.theme,
+    open: [...daily, ...open].filter((x) => x.room === r.room).length,                          // people, for the desks
+    waiting: [...daily.filter((c) => !c.done), ...open].filter((x) => x.room === r.room).length }));   // on the sign
   const key = JSON.stringify(rooms.map((r) => [r.slug, r.open]));
   if (key !== layoutKey) { layoutKey = key; layout = computeLayout(rooms); }
   scene.setOffice({ layout, rooms, labels: { manager: t(lang, "manager"), plot: t(lang, "open_plot") } });
-  crew.sync(open.map((x) => {
+  crew.sync([...daily, ...open].map((x) => {
     const room = office.roomOf(x);
-    return { key: x.key, slug: room.slug, look: x.look || autoLook(x.title, room.theme) };
+    return { key: x.key ?? checkKey(x.id), slug: room.slug, look: x.look || autoLook(x.title, room.theme) };
   }), layout);
-  urgency = new Map(open.filter((x) => x.days_left !== null && x.days_left <= 1).map((x) => [x.key, x.days_left < 0 ? "over" : "soon"]));
+  markAll();
 
   const select = field("room"), chosen = select.value, first = !select.options.length;
   form.hidden = !rooms.length;
@@ -93,6 +96,12 @@ function show() {
   if (!first) select.value = chosen;                // a deleted room leaves the choice empty, never another room
   for (const el of [...form.elements, $("firstRoom")]) el.disabled = !!data.rooms_error;
   panels.refresh();
+}
+
+function markAll() {
+  const { tasks, checks } = office.data, now = new Date();
+  urgency = new Map([...checks.map((c) => [checkKey(c.id), markOf(c, now)]),
+    ...tasks.filter((x) => !x.done && x.days_left !== null && x.days_left <= 1).map((x) => [x.key, x.days_left < 0 ? "over" : "soon"])]);
 }
 
 async function refresh() {
@@ -169,6 +178,7 @@ setInterval(() => {                                // a page left open overnight
   if (office.data?.update.state === "updated") lookForRestart();
   if (office.data?.chat.busy || office.data?.update.checking) refresh();   // an answer is on its way
   remind();
+  if (office.data) markAll();                      // the time of a daily check may have come
 }, 15000);
 
 let toastTimer;
@@ -230,7 +240,7 @@ canvas.onpointerup = (e) => {
   if (!click || !office.data) return;
   const hit = scene.hit(e.clientX, e.clientY);
   if (!hit) panels.close();
-  else if (hit.kind === "worker") panels.openTask(hit.key);
+  else if (hit.kind === "worker") panels.openWorker(hit.key);
   else if (hit.kind === "sign") panels.openRoom(hit.slug);
   else if (hit.kind === "manager") panels.openManager();
   else panels.openNewRoom();

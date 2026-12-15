@@ -15,7 +15,7 @@ The only files it ever writes (paths are under examples/ in --examples mode):
     vault/workers.json                        edited characters: POST /api/looks/{save,reset};
                                               kept in step with task and room changes
     vault/backups/workers-*.json.bak          a backup before every workers.json change
-    vault/checks.json                         daily checks: POST /api/checks/{add,edit,answer,delete}
+    vault/checks.json                         daily checks: POST /api/checks/{add,edit,answer,look,delete}
     vault/backups/checks-*.json.bak           a backup before every checks.json change
     vault/personal/tasks.md                   POST /api/tasks/{add,complete,delete,deadline};
                                               POST /api/rooms/rename (category field only);
@@ -1262,6 +1262,21 @@ def act_check_answer(base, body, rooms, today):
     return _check_result(code, text, check["title"], check["room"], warnings)
 
 
+def act_check_look(base, body, rooms, today):
+    """The character of a daily check. look null: back to the automatic one."""
+    warnings = []
+    doc, check = _check_target(base, body)
+    look, title = body.get("look"), check["title"]
+    try:
+        new = checks.set_look(doc, check["id"], look)
+    except StaffError as e:
+        raise TaskError(400, coded("look_invalid", str(e)))
+    if new != doc:
+        save_checks(base, new, warnings)
+    code, text = ("look_reset", "character reset") if look is None else ("look_saved", "character edited")
+    return _check_result(code, text, title, check["room"], warnings)
+
+
 def _look_target(base, body, rooms, today):
     """(document, category, title, room slug) of the open task a look request names."""
     category, title = body.get("category"), body.get("title")
@@ -1316,6 +1331,7 @@ ACTIONS = {
     "check_add": ("daily check add", act_check_add),
     "check_edit": ("daily check change", act_check_edit),
     "check_answer": ("daily check answer", act_check_answer),
+    "check_look": ("daily check character", act_check_look),
     "check_delete": ("daily check delete", act_check_delete),
     "room_add": ("room add", act_room_add),
     "room_rename": ("room rename", act_room_rename),
@@ -1378,6 +1394,7 @@ ROUTES = {
     "/api/checks/add": ("check_add", {"slug", "title", "time", "medicine"}),
     "/api/checks/edit": ("check_edit", {"id", "title", "time", "medicine"}),
     "/api/checks/answer": ("check_answer", {"id", "day", "done"}),
+    "/api/checks/look": ("check_look", {"id", "look"}),
     "/api/checks/delete": ("check_delete", {"id"}),
     "/api/rooms/add": ("room_add", {"name", "slug", "agent", "color", "theme"}),
     "/api/rooms/edit": ("room_edit", {"slug", "theme", "color", "agent"}),

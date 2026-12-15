@@ -194,7 +194,7 @@ export function createScene(canvas) {
     g.font = `600 ${size}px ${FONT}`;
     for (const s of office.layout.slots) {
       const room = rooms.get(s.slug), { labels } = office;
-      const count = room ? (s.overflow ? ` · ${s.desks} +${s.overflow}` : room.open ? ` · ${room.open}` : "") : "";
+      const count = room ? (s.overflow ? ` · ${s.desks} +${s.overflow}` : room.waiting ? ` · ${room.waiting}` : "") : "";
       const max = 180 * scale - size * 1.4 - g.measureText(count).width;
       const text = fitted(room ? room.name : s.kind === "manager" ? labels.manager : labels.plot, max) + count;
       const w = g.measureText(text).width + size * 1.4, h = size * 1.75;
@@ -214,11 +214,13 @@ export function createScene(canvas) {
     const plate = (color) => { g.fillStyle = color; g.beginPath(); g.roundRect(x - 9 * k, y - 10 * k, 18 * k, 18 * k, 5 * k); g.fill(); };
     const line = (...pts) => { g.beginPath(); pts.forEach(([a, b], i) => g[i ? "lineTo" : "moveTo"](x + a * k, y + b * k)); g.stroke(); };
     g.lineWidth = 2.2 * k; g.lineCap = "round"; g.strokeStyle = "#fff";
+    const tick = () => { plate("#23935a"); line([-4, -1], [-1, 2], [4, -5]); };
     if (w.state === "leaving") {
-      if (w.mark === "done") { plate("#23935a"); line([-4, -1], [-1, 2], [4, -5]); }
+      if (w.mark === "done") tick();
       return;
     }
     if (w.state !== "seated" || !urgency) return;
+    if (urgency === "done") return tick();
     y += Math.sin(time * 3 + w.phase) * 1.5;
     if (urgency === "over") { plate("#cf3f36"); line([0, -6], [0, 0]); line([0, 4], [0, 4.1]); }
     else {

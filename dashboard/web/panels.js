@@ -21,6 +21,8 @@ const HEALTH = new RegExp("(?<!\\p{L})(?:" + [
   "health", "medic", "pills?(?!\\p{L})", "doctor", "hospital", "dentist", "vaccin", "prescription", "blood (?:pressure|test|sugar)", "surgery",
   "therap", "psycholog", "psychiatr", "pregnan", "allerg", "symptom", "diabet", "diet", "nutrition", "supplement",
 ].join("|") + ")", "u");
+// The worker of a daily check. A task key is a JSON list, so the two never look alike.
+export const checkKey = (id) => "check " + id;
 export const isHealthText = (text) => HEALTH.test(fold(text));
 export const isHealth = (room, tasks = [], checks = []) => room.theme === "health" || isHealthText(room.room) ||
   tasks.some((x) => x.room === room.room && !x.done && isHealthText(x.title)) ||
@@ -63,6 +65,7 @@ export function createPanels(panel, office) {
 
   const tasks = () => office.data.tasks;
   const taskBy = (key) => tasks().find((x) => x.key === key && !x.done);
+  const checkBy = (id) => office.data.checks.find((c) => c.id === id);
   const roomBy = (slug) => office.data.rooms.find((r) => r.slug === slug);
   const locked = () => !!office.data.rooms_error;
   const healthNote = (show) => show && h("div", { class: "health", role: "note" },
@@ -146,8 +149,9 @@ export function createPanels(panel, office) {
   }
 
   function checkView({ id }) {
-    const c = office.data.checks.find((x) => x.id === id);
+    const c = checkBy(id);
     if (!c) return close();
+    office.selected(checkKey(id));
     const room = office.roomOf(c);
     const day = (d) => new Date(d + "T12:00").toLocaleDateString(office.lang, { weekday: "short", day: "numeric" });
     frame(c.title, [
@@ -158,7 +162,8 @@ export function createPanels(panel, office) {
         h("span", { "aria-label": d.at ? null : tr("not_marked") }, d.at || "–")))),
       h("p", { class: "soft" }, tr("daily_count", { count: c.count, days: c.days }) + " " + tr("daily_rule")),
       checkForm(c, tr("save"), (fields) => office.act("/api/checks/edit", { id, ...fields })),
-      h("div", { class: "row", "data-group": "" }, button(tr("delete"), (e) => ask(e.currentTarget, tr("confirm_delete_daily", { title: c.title }), tr("delete"),
+      h("div", { class: "row", "data-group": "" }, room && button(tr("look"), () => open({ view: editorView, id }), "", { disabled: checksLocked() }),
+        button(tr("delete"), (e) => ask(e.currentTarget, tr("confirm_delete_daily", { title: c.title }), tr("delete"),
         () => office.act("/api/checks/delete", { id })), "bad", { disabled: checksLocked() })),
     ]);
   }
@@ -338,10 +343,10 @@ export function createPanels(panel, office) {
   }
 
   // ---------- character ----------
-  function editorView({ key }) {
-    const x = taskBy(key), room = x && office.roomOf(x);
+  function editorView({ key, id }) {               // of a task (key) or of a daily check (id)
+    const x = id ? checkBy(id) : taskBy(key), room = x && office.roomOf(x);
     if (!room) return close();
-    office.selected(key);
+    office.selected(id ? checkKey(id) : key);
     const look = editor ? editor.look : { ...(x.look || autoLook(x.title, room.theme)) };
     const views = ["down", "right", "up"].map((dir) => ({ dir, canvas: makeCanvas(SPRITE_W, SPRITE_H) }));
     editor = { look, views, color: room.color };
@@ -355,7 +360,9 @@ export function createPanels(panel, office) {
     const named = (prefix) => (v, i, props) => h("button", props, tr(prefix + v));
     const colored = (label) => (v, i, props) => v === null ? h("button", props, tr("room_color"))
       : h("button", { ...props, class: "swatch", style: { background: v }, "aria-label": tr("choice", { group: label, n: i + 1 }) });
-    const ids = { category: x.category, title: x.title }, back = () => open({ view: taskView, key });
+    const ids = { category: x.category, title: x.title }, back = () => open(id ? { view: checkView, id } : { view: taskView, key });
+    const save = (look) => id ? office.act("/api/checks/look", { id, look })
+      : look ? office.act("/api/looks/save", { ...ids, look }) : office.act("/api/looks/reset", ids);
     frame(tr("look_of", { title: x.title }), [
       h("div", { class: "preview", "aria-hidden": "true" }, views.map((v) => v.canvas)),
       h("div", { class: "row" }, button(tr("random"), () => { Object.assign(look, randomLook()); render(); panel.querySelector("[data-random]").focus(); }, "", { "data-random": "" })),
@@ -365,11 +372,11 @@ export function createPanels(panel, office) {
       group(tr("outfit"), "outfit", OUTFITS, named("outfit_")),
       group(tr("outfit_color"), "outfitColor", [...CLOTH, null], colored(tr("outfit_color"))),
       group(tr("skin"), "skin", SKIN, colored(tr("skin"))),
-      h("p", { class: "soft" }, tr("look_note")),
+      h("p", { class: "soft" }, tr(id ? "look_note_daily" : "look_note")),
       h("div", { class: "row" },
-        button(tr("save"), async () => { if (await office.act("/api/looks/save", { ...ids, look })) back(); }, "go"),
+        button(tr("save"), async () => { if (await save(look)) back(); }, "go"),
         button(tr("cancel"), back),
-        x.look && button(tr("reset_look"), async () => { if (await office.act("/api/looks/reset", ids)) back(); })),
+        x.look && button(tr("reset_look"), async () => { if (await save(null)) back(); })),
     ]);
     tick(0, true);
   }
@@ -409,7 +416,7 @@ export function createPanels(panel, office) {
   }
 
   return {
-    openCheck: (id) => open({ view: checkView, id }), openTask: (key) => open({ view: taskView, key }), openRoom: (slug) => open({ view: roomView, slug }),
+    openWorker: (key) => open(key.startsWith("check ") ? { view: checkView, id: key.slice(6) } : { view: taskView, key }), openRoom: (slug) => open({ view: roomView, slug }),
     openManager: () => open({ view: overviewView }), openNewRoom: () => open({ view: newRoomView }),
     openInfo: () => open({ view: infoView }), openActivity: () => open({ view: activityView }),
     close, refresh, tick,

@@ -6,7 +6,8 @@ marked", not "not done". Everything here is pure, like staff.py. serve.py reads 
 
     {"version": 1, "next": 2,
      "checks": [{"id": "c1", "room": "<room folder>", "title": "...", "time": "09:00" or null,
-                 "medicine": true, "created": "YYYY-MM-DD", "answers": {"YYYY-MM-DD": "HH:MM"}}]}
+                 "medicine": true, "created": "YYYY-MM-DD", "answers": {"YYYY-MM-DD": "HH:MM"},
+                 "look": {...}}]}          (only when the user edited its character, see staff.py)
 """
 
 import copy
@@ -14,7 +15,7 @@ import re
 import unicodedata
 from datetime import date, timedelta
 
-from staff import fold
+from staff import StaffError, check_look, fold
 
 MAX_CHECKS = 50
 MAX_TITLE = 120
@@ -42,8 +43,15 @@ def is_day(v) -> bool:
         return False
 
 
+def _valid_look(look) -> bool:
+    try:
+        return look is None or bool(check_look(look))
+    except StaffError:
+        return False
+
+
 def _valid(c) -> bool:
-    return (isinstance(c, dict) and isinstance(c.get("id"), str) and bool(ID_RE.fullmatch(c["id"]))
+    return (isinstance(c, dict) and _valid_look(c.get("look")) and isinstance(c.get("id"), str) and bool(ID_RE.fullmatch(c["id"]))
             and isinstance(c.get("room"), str)
             and isinstance(c.get("title"), str) and 0 < len(c["title"].strip()) <= MAX_TITLE
             and not any(unicodedata.category(x) in ("Cc", "Zl", "Zp") for x in c["title"])
@@ -92,6 +100,16 @@ def edit(doc, check_id: str, title: str, time, medicine: bool) -> dict:
     return doc
 
 
+def set_look(doc, check_id: str, look) -> dict:
+    """look None: back to the automatic one."""
+    doc = copy.deepcopy(doc)
+    check = find(doc, check_id)
+    check.pop("look", None)
+    if look is not None:
+        check["look"] = check_look(look)
+    return doc
+
+
 def delete(doc, check_id: str) -> dict:
     doc = copy.deepcopy(doc)
     doc["checks"] = [c for c in doc["checks"] if c["id"] != check_id]
@@ -116,7 +134,7 @@ def view(check: dict, today: date) -> dict:
     answers = check["answers"]
     return {"id": check["id"], "slug": check["room"], "title": check["title"],
             "time": check["time"], "medicine": check["medicine"],
-            "done": answers.get(today.isoformat()),
+            "look": check.get("look"), "done": answers.get(today.isoformat()),
             "week": [{"date": d, "at": answers.get(d)} for d in reversed(days[:WEEK])],
             "count": sum(d in answers for d in days), "days": len(days)}
 

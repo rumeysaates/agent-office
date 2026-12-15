@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clock, dueChecks, snoozeUntil } from "../../dashboard/web/checks.js";
+import { clock, dueChecks, markOf, snoozeUntil } from "../../dashboard/web/checks.js";
 import { isHealth } from "../../dashboard/web/panels.js";
 
 const c = (id, time, done = null) => ({ id, time, done });
@@ -18,6 +18,12 @@ test("not yet: asks again after 15 minutes; without a time only when the page op
   const asleep = new Map([["a", snoozeUntil(timed, now)], ["b", snoozeUntil(free, now)]]);
   assert.deepEqual(ids([timed, free], at(9, 14), asleep), []);
   assert.deepEqual(ids([timed, free], at(9, 15), asleep), ["a"]);
+});
+test("the worker of a check waits with a clock from its time on, and has a tick once it is marked", () => {
+  assert.equal(markOf(c("a", "09:00"), at(8, 59)), null);
+  assert.equal(markOf(c("a", "09:00"), at(9, 0)), "soon");
+  assert.equal(markOf(c("a", null), at(0, 0)), "soon");
+  assert.equal(markOf(c("a", "09:00", "08:30"), at(8, 59)), "done");
 });
 test("a medicine check makes its room a health room, whatever its name", () => {
   const room = { theme: "plain", room: "Annem" }, check = { room: "Annem", title: "Parol", medicine: true };

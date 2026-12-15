@@ -8,6 +8,7 @@ import notify
 
 TODAY = date.today().isoformat()
 D = date(2027, 3, 10)
+LOOK = {"hair": 1, "hairColor": 8, "eyes": 3, "outfit": 3, "outfitColor": None, "skin": 0}
 
 
 def doc(**over):
@@ -50,11 +51,18 @@ class Rules(unittest.TestCase):
                doc(time="25:00"), doc(medicine=1), doc(created="x"), doc(answers=[]),
                doc(answers={"2027-02-30": "09:00"}), doc(answers={"2027-03-01": "9"}),
                doc(title=""), doc(title="a\nb"), doc(id="x"), doc(room=None),
-               {**doc(), "checks": doc()["checks"] * 2}]
+               {**doc(), "checks": doc()["checks"] * 2}, doc(look={"hair": 1}), doc(look=3)]
         for d in bad:
             with self.subTest(d), self.assertRaises(checks.CheckError):
                 checks.validate(d)
         self.assertEqual(checks.validate(doc(time=None)), doc(time=None))
+
+    def test_look_stays_through_edits_and_answers_and_can_be_reset(self):
+        d = checks.validate(checks.set_look(doc(), "c1", LOOK))
+        d = checks.answer(checks.edit(d, "c1", "Su", None, False), "c1", D, "09:00", True)
+        self.assertEqual(checks.view(d["checks"][0], D)["look"], LOOK)
+        self.assertIsNone(checks.view(doc()["checks"][0], D)["look"])     # a file from before looks
+        self.assertEqual(checks.set_look(checks.set_look(doc(), "c1", LOOK), "c1", None), doc())
 
     def test_pending_waits_for_the_time(self):
         self.assertEqual(checks.pending(doc(), D, "08:59"), [])
@@ -117,6 +125,17 @@ class Actions(BaseCase):
         yesterday = (date.today() - timedelta(days=1)).isoformat()
         self.fail(self.act("check_answer", id="c1", day=yesterday, done=True), 409, "check_day_over")
         self.assertIsNone(self.data()["checks"][0]["done"])
+
+    def test_look_of_the_worker(self):
+        self.add()
+        self.assertEqual(self.act("check_look", id="c1", look=LOOK)[0], 200)
+        self.assertEqual(self.data()["checks"][0]["look"], LOOK)
+        before = self.file().read_bytes()
+        self.assertEqual(self.act("check_look", id="c1", look={**LOOK, "hair": 99})[0], 400)
+        self.assertEqual(self.act("check_look", id="c9", look=LOOK)[0], 404)
+        self.assertEqual(self.file().read_bytes(), before)
+        self.assertEqual(self.act("check_look", id="c1", look=None)[0], 200)
+        self.assertIsNone(self.data()["checks"][0]["look"])
 
     def test_limit(self):
         for n in range(checks.MAX_CHECKS):
